@@ -1,0 +1,22 @@
+# Core
+pycryptodome
+requests
+six
+
+# Backend (platform mode)
+fastapi
+uvicorn[standard]
+sqlalchemy
+pyjwt
+cryptography
+bcrypt
+python-multipart
+httpx
+
+# Backup
+bce-python-sdk
+pyzipper
+
+# Dev / Test
+pytest
+ruff

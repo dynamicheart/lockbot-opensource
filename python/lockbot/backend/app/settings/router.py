@@ -1,0 +1,146 @@
+"""
+Settings API — public read + admin write.
+"""
+
+import os
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+from sqlalchemy import func as sa_func
+from sqlalchemy.orm import Session
+
+from lockbot.backend.app.auth.dependencies import get_current_user, require_super_admin
+from lockbot.backend.app.auth.models import User
+from lockbot.backend.app.bots.models import Bot
+from lockbot.backend.app.database import get_db
+from lockbot.backend.app.settings.models import SiteSetting
+
+router = APIRouter(tags=["settings"])
+
+# --- Public keys (exposed without auth) ---
+PUBLIC_KEYS = {"platform_url", "admin_contact"}
+
+# --- Env-var fallbacks ---
+_DEV_MODE = os.environ.get("DEV_MODE", "false").lower() in ("true", "1", "yes")
+
+_ENV_FALLBACKS = {
+    "platform_url": os.environ.get("PLATFORM_URL", ""),
+    "admin_contact": os.environ.get("ADMIN_CONTACT", ""),
+    "github_url": os.environ.get("GITHUB_URL", "https://github.com/dynamicheart/lockbot-opensource"),
+    "news_content": "",
+    "agent_promotion_enabled": "false",
+}
+
+
+class SettingOut(BaseModel):
+    key: str
+    value: str | None
+
+
+class SettingBatch(BaseModel):
+    settings: dict[str, str | None]
+
+
+def _get_setting(db: Session, key: str) -> str | None:
+    row = db.get(SiteSetting, key)
+    if row is not None:
+        return row.value
+    return _ENV_FALLBACKS.get(key)
+
+
+def get_all_settings(db: Session) -> dict[str, str | None]:
+    """Return all settings as a dict, with env-var fallbacks."""
+    rows = db.query(SiteSetting).all()
+    result = dict(_ENV_FALLBACKS)
+    for row in rows:
+        result[row.key] = row.value
+    return result
+
+
+# ── Public endpoint (no auth) ────────────────────────────
+
+
+@router.get("/api/settings", response_model=list[SettingOut])
+def public_settings(db: Session = Depends(get_db)):
+    """Return public-facing settings (no auth required)."""
+    return [SettingOut(key=k, value=_get_setting(db, k)) for k in sorted(PUBLIC_KEYS)]
+
+
+class PlatformStats(BaseModel):
+    """Public platform statistics."""
+
+    total_users: int
+    total_bots: int
+    running_bots: int
+    agent_authorizations: int = 0
+    agent_usage_registrations: int = 0
+
+
+@router.get("/api/public/stats", response_model=PlatformStats)
+def get_public_stats(
+    _user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Return platform statistics (requires login)."""
+    total_users = db.query(sa_func.count(User.id)).scalar()
+    total_bots = db.query(sa_func.count(Bot.id)).filter(Bot.is_deleted.is_(False)).scalar()
+    running_bots = db.query(sa_func.count(Bot.id)).filter(Bot.is_deleted.is_(False), Bot.status == "running").scalar()
+    from lockbot.backend.app.resource_api.activity import agent_summary
+
+    summary = agent_summary(db, db.query(Bot).filter(Bot.is_deleted.is_(False)).all())
+    return PlatformStats(
+        agent_authorizations=summary["authorizations"],
+        agent_usage_registrations=summary["usage_registrations"],
+        total_users=total_users,
+        total_bots=total_bots,
+        running_bots=running_bots,
+    )
+
+
+# ── Admin endpoints (super_admin only) ──────────────────
+
+
+@router.get("/api/admin/settings", response_model=list[SettingOut])
+def list_all_settings(
+    _admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+):
+    """List all settings including non-public ones."""
+    all_keys = sorted(set(PUBLIC_KEYS) | set(_ENV_FALLBACKS.keys()))
+    return [SettingOut(key=k, value=_get_setting(db, k)) for k in all_keys]
+
+
+@router.put("/api/admin/settings")
+def batch_update_settings(
+    body: SettingBatch,
+    _admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+):
+    """Bulk-update settings. Only known keys are accepted."""
+    allowed = set(_ENV_FALLBACKS.keys())
+    for key, value in body.settings.items():
+        if key not in allowed:
+            raise HTTPException(status_code=422, detail=f"Unknown setting key: {key}")
+        if key == "agent_promotion_enabled" and value not in ("true", "false"):
+            raise HTTPException(status_code=422, detail="agent_promotion_enabled must be true or false")
+    updated = []
+    for key, value in body.settings.items():
+        if key not in allowed:
+            raise HTTPException(status_code=422, detail=f"Unknown setting key: {key}")
+        row = db.get(SiteSetting, key)
+        if row is None:
+            row = SiteSetting(key=key, value=value, updated_at=datetime.utcnow())
+            db.add(row)
+        else:
+            row.value = value
+            row.updated_at = datetime.utcnow()
+        updated.append(key)
+    db.commit()
+
+    # Invalidate bot site-settings cache so bots pick up changes immediately
+    from lockbot.core.base_bot import BaseLockBot
+
+    BaseLockBot._invalidate_site_cache()
+
+    return {"updated": updated}

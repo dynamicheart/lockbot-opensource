@@ -1,0 +1,81 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lockbot"
+version = "2.15.2"
+description = "Cluster resource management bot for IM platforms"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+authors = [
+    {name = "Jianbang Yang", email = "yangjianbang112@gmail.com"},
+]
+keywords = ["bot", "cluster", "resource-management", "gpu", "lock"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: System Administrators",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: System :: Clustering",
+    "Topic :: Utilities",
+]
+
+dependencies = [
+    # Core
+    "pycryptodome",
+    "requests",
+    "six",
+    # Backend (platform mode)
+    "fastapi",
+    "uvicorn[standard]",
+    "sqlalchemy",
+    "pyjwt",
+    "cryptography",
+    "bcrypt",
+    "python-multipart",
+    "httpx",
+    "slowapi",
+    "pyzipper",
+    "bce-python-sdk",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pytest-xdist>=3.6,<4",
+    "ruff==0.15.10",
+]
+
+[project.urls]
+Homepage = "https://github.com/dynamicheart/lockbot-opensource"
+Repository = "https://github.com/dynamicheart/lockbot-opensource"
+Issues = "https://github.com/dynamicheart/lockbot-opensource/issues"
+
+[tool.setuptools.packages.find]
+where = ["python"]
+
+[tool.setuptools.package-data]
+lockbot = ["core/i18n/*.py", "backend/app/agent_skill/*.md", "backend/app/op_skill/*.md"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+ignore = ["SIM108"]
+
+[tool.ruff.lint.per-file-ignores]
+"python/lockbot/backend/**" = ["B008"]  # FastAPI Depends() in defaults is idiomatic
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
