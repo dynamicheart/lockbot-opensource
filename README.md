@@ -5,7 +5,9 @@ Cluster resource management bot for IM platforms (e.g., Baidu InfoFlow).
 Lock and unlock GPU devices, cluster nodes, and queue slots via chat commands.
 Runs as a multi-bot platform with FastAPI and a Vue.js frontend.
 
-[中文文档](README_CN.md) | [Resource view screenshots](docs/design/resource-view.md)
+[Live demo](https://dynamicheart.github.io/lockbot-opensource/) | [中文文档](README_CN.md) | [Resource view screenshots](docs/design/resource-view.md)
+
+The 2.15.2 demo uses sample data and runs in your browser. Use a made-up username and password to sign in.
 
 ## Features
 

@@ -11,7 +11,7 @@ export default defineConfig(({ mode }) => {
   const isDemo = mode === 'demo'
   return {
     plugins: [vue()],
-    base: isDemo ? '/lockbot/' : '/',
+    base: isDemo ? '/lockbot-opensource/' : '/',
     define: {
       'import.meta.env.VITE_DEMO_MODE': JSON.stringify(isDemo ? 'true' : ''),
       __APP_VERSION__: JSON.stringify(version),

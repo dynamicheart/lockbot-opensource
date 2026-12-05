@@ -185,7 +185,7 @@ async function handleSwitchTo(username) {
 }
 
 onMounted(() => {
-  fetchSettings()
+  if (!isDemoMode) fetchSettings()
 })
 
 async function handleLogin() {

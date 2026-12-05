@@ -4,7 +4,9 @@
 
 统一使用 FastAPI + Vue.js 管理平台部署，支持管理一个或多个机器人。
 
-[English](README.md) | [资源页截图](docs/design/resource-view.md)
+[在线演示](https://dynamicheart.github.io/lockbot-opensource/) | [English](README.md) | [资源页截图](docs/design/resource-view.md)
+
+2.15.2 演示使用示例数据，在浏览器中运行。请使用虚构的用户名和密码登录。
 
 ## 功能特性
 
