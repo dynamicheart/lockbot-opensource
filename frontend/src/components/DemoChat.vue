@@ -244,6 +244,7 @@ import { Close, Delete, Promotion } from '@element-plus/icons-vue'
 import { useI18n } from 'vue-i18n'
 import { isDemoMode } from '../utils/demoMode'
 import { executeCommand } from '../utils/demoBotEngine'
+import { isDeviceArrayFormat } from '../utils/helpers'
 import { botStates, mockBots, mockUsers, appendLog } from '../utils/mockData'
 import { getLocale } from '../i18n'
 
@@ -321,7 +322,10 @@ function getClusterConfigs(botId) {
   const bot = mockBots.find((b) => b.id === botId)
   if (!bot) return {}
   try {
-    return JSON.parse(bot.cluster_configs || '{}')
+    const config = JSON.parse(bot.cluster_configs || '{}')
+    return isDeviceArrayFormat(config)
+      ? Object.fromEntries(config.map(({ node_key, devices }) => [node_key, devices]))
+      : config
   } catch {
     return {}
   }
